@@ -104,6 +104,65 @@ def build_user_prompt(
     return "\n".join(parts) + "\n"
 
 
+MAX_HISTORY_TURNS = 20
+JSON_REMINDER = "Reply with ONLY the JSON output contract for this break."
+
+
+def _clean_history(
+    history: list[tuple[str, str]] | None,
+) -> list[tuple[str, str]]:
+    """Keep the newest turns, drop empties, and start on an analyst turn."""
+    turns: list[tuple[str, str]] = []
+    for role, text in history or []:
+        body = (text or "").strip()[:MAX_ANALYST_MESSAGE_CHARS]
+        if role in {"analyst", "agent"} and body:
+            turns.append((role, body))
+    turns = turns[-MAX_HISTORY_TURNS:]
+    while turns and turns[0][0] != "analyst":
+        turns.pop(0)
+    return turns
+
+
+def build_conversation_messages(
+    brk: Break,
+    *,
+    extra_context: dict[str, Any] | None = None,
+    analyst_message: str | None = None,
+    history: list[tuple[str, str]] | None = None,
+) -> list[dict[str, Any]]:
+    """Converse messages for one investigate request.
+
+    With no history this is the single user message used before. With history
+    the earlier chat is sent as alternating user / assistant turns after the
+    break context, then the current note as the last user turn, so the model
+    sees the whole conversation. Same-role neighbours are merged because
+    Converse requires strictly alternating roles.
+    """
+    turns = _clean_history(history)
+    if not turns:
+        user = build_user_prompt(
+            brk, extra_context=extra_context, analyst_message=analyst_message
+        )
+        return [{"role": "user", "content": [{"text": user}]}]
+
+    note = (analyst_message or "").strip()[:MAX_ANALYST_MESSAGE_CHARS]
+    turns.append(("analyst", note or "(Investigate with break context only)"))
+
+    first = build_user_prompt(
+        brk, extra_context=extra_context, analyst_message=turns[0][1]
+    )
+    merged: list[tuple[str, str]] = [("user", first)]
+    for role, text in turns[1:]:
+        mapped = "user" if role == "analyst" else "assistant"
+        if merged[-1][0] == mapped:
+            merged[-1] = (mapped, merged[-1][1] + "\n\n" + text)
+        else:
+            merged.append((mapped, text))
+    last_role, last_text = merged[-1]
+    merged[-1] = (last_role, last_text + "\n\n" + JSON_REMINDER)
+    return [{"role": r, "content": [{"text": t}]} for r, t in merged]
+
+
 def fallback_output(break_id: UUID, explanation: str) -> dict[str, Any]:
     """Used when the model exhausts tools / returns invalid JSON."""
     return {

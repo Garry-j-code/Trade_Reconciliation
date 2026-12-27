@@ -179,6 +179,11 @@ export interface InvestigateStatusResponse {
   failed?: number | null;
 }
 
+export interface ChatTurn {
+  role: "analyst" | "agent";
+  text: string;
+}
+
 export interface BreakInvestigateAccepted {
   job_id: string;
   break_id: string;

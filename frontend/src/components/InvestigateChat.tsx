@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, getBreakInvestigateJob, startBreakInvestigate } from "../api/client";
+import type { ChatTurn } from "../api/types";
 
 const POLL_MS = 2000;
 const STORAGE_PREFIX = "trade-recon.investigateChat.";
@@ -47,6 +48,18 @@ function writeThread(breakId: string, thread: StoredThread): void {
 
 function newId(): string {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+/** Earlier analyst and agent messages, oldest first, for the model to see. */
+function chatHistory(messages: ChatMessage[]): ChatTurn[] {
+  const turns: ChatTurn[] = [];
+  for (const m of messages) {
+    if (m.id === "thinking" || !m.text.trim()) continue;
+    if (m.role === "analyst" || m.role === "agent") {
+      turns.push({ role: m.role, text: m.text });
+    }
+  }
+  return turns;
 }
 
 function shortError(err: unknown): string {
@@ -164,6 +177,7 @@ export function InvestigateChat({
   async function onSend() {
     if (busy) return;
     const note = draft.trim();
+    const history = chatHistory(messages);
     setDraft("");
     setMessages((prev) => [
       ...prev,
@@ -176,7 +190,7 @@ export function InvestigateChat({
     ]);
     setBusy(true);
     try {
-      const accepted = await startBreakInvestigate(breakId, note);
+      const accepted = await startBreakInvestigate(breakId, note, history);
       setJobId(accepted.job_id);
       if (accepted.status === "finished") {
         const job = await getBreakInvestigateJob(breakId, accepted.job_id);

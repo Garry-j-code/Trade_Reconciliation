@@ -5,6 +5,7 @@ import type {
   BreaksQuery,
   HealthResponse,
   BreakInvestigateAccepted,
+  ChatTurn,
   BreakInvestigateJob,
   InvestigateStatusResponse,
   OverrideRequest,
@@ -224,10 +225,11 @@ export function overrideBreak(
 export function startBreakInvestigate(
   id: string,
   message = "",
+  history: ChatTurn[] = [],
 ): Promise<BreakInvestigateAccepted> {
   return request<BreakInvestigateAccepted>(`/api/breaks/${id}/investigate`, {
     method: "POST",
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, history }),
   });
 }
 

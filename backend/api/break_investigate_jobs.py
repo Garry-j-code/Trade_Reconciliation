@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -28,6 +28,7 @@ class BreakInvestigateJob:
     message: str = ""
     provider: str | None = None
     tools_enabled: bool = True
+    history: list[tuple[str, str]] = field(default_factory=list)
     reply: str | None = None
     error: str | None = None
     suggestion: AgentSuggestionOut | None = None
@@ -48,6 +49,7 @@ def _snapshot(job: BreakInvestigateJob) -> BreakInvestigateJob:
         message=job.message,
         provider=job.provider,
         tools_enabled=job.tools_enabled,
+        history=list(job.history),
         reply=job.reply,
         error=job.error,
         suggestion=job.suggestion,
@@ -110,6 +112,7 @@ def execute_investigation(
     message: str,
     provider_name: str | None,
     tools_enabled: bool,
+    history: list[tuple[str, str]] | None = None,
 ) -> AgentSuggestionOut:
     """Run the existing Converse path and persist a suggestion. No SQL tool."""
     from backend.agent.cache import cache_dir_from_env, s3_cache_settings
@@ -138,6 +141,7 @@ def execute_investigation(
         tools_enabled=tools_enabled,
         extra_context=extra,
         analyst_message=message,
+        history=history,
     )
     persist_investigation(session, result, inferred=False)
     return suggestion_from_result(result)
@@ -171,6 +175,7 @@ def _execute_fresh(job: BreakInvestigateJob) -> None:
                 message=job.message,
                 provider_name=job.provider,
                 tools_enabled=job.tools_enabled,
+                history=job.history,
             )
             _finish_ok(job.job_id, suggestion)
     except Exception as exc:  # noqa: BLE001 — UI must leave running state
@@ -223,6 +228,7 @@ def schedule_break_investigate(
     provider: str | None,
     tools_enabled: bool,
     session: Session,
+    history: list[tuple[str, str]] | None = None,
 ) -> BreakInvestigateJob:
     """Queue (or share) a per-break job. TESTING runs inline on ``session``."""
     existing = _in_flight_for_break(brk.break_id)
@@ -236,6 +242,7 @@ def schedule_break_investigate(
         message=message,
         provider=provider,
         tools_enabled=tools_enabled,
+        history=list(history or []),
     )
     with _lock:
         again = _in_flight_by_break.get(brk.break_id)
@@ -256,6 +263,7 @@ def schedule_break_investigate(
                     message=message,
                     provider_name=provider,
                     tools_enabled=tools_enabled,
+                    history=job.history,
                 )
                 _finish_ok(job.job_id, suggestion)
             else:
