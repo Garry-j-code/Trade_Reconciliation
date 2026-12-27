@@ -34,7 +34,12 @@ from backend.agent.providers import (
     make_tool_result_message,
 )
 from backend.agent.routing import notional_from_detail, review_routing
-from backend.agent.schema import AgentOutput, EvidenceItem, parse_agent_output
+from backend.agent.schema import (
+    BEDROCK_OUTPUT_SCHEMA,
+    AgentOutput,
+    EvidenceItem,
+    parse_agent_output,
+)
 from backend.agent.tools import (
     ToolContext,
     bedrock_tool_specs,
@@ -162,7 +167,10 @@ def investigate_break(
             tools = None
 
         turn: ProviderTurn = provider.converse(
-            messages=messages, system=system, tools=tools
+            messages=messages,
+            system=system,
+            tools=tools,
+            output_schema=BEDROCK_OUTPUT_SCHEMA,
         )
         last_text = turn.text or last_text
 

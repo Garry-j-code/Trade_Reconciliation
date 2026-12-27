@@ -126,3 +126,22 @@ def test_skill_frontmatter_roundtrip() -> None:
     )
     assert meta["name"] == "demo"
     assert "Body" in body
+
+
+def test_bedrock_schema_is_strict_and_drops_unsupported_keywords() -> None:
+    import json
+
+    from backend.agent.schema import BEDROCK_OUTPUT_SCHEMA
+
+    text = json.dumps(BEDROCK_OUTPUT_SCHEMA)
+    assert '"minimum"' not in text and '"maximum"' not in text
+    assert BEDROCK_OUTPUT_SCHEMA["additionalProperties"] is False
+    item = BEDROCK_OUTPUT_SCHEMA["properties"]["evidence"]["items"]
+    assert item["additionalProperties"] is False
+    # same enums as the prompt schema
+    assert (
+        BEDROCK_OUTPUT_SCHEMA["properties"]["root_cause"]["enum"]
+        == OUTPUT_JSON_SCHEMA["properties"]["root_cause"]["enum"]
+    )
+    # the original (prompt) schema keeps its range
+    assert OUTPUT_JSON_SCHEMA["properties"]["confidence"]["maximum"] == 1

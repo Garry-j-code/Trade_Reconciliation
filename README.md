@@ -241,7 +241,7 @@ uv run uvicorn backend.api.main:app --reload
 
 The agent investigates pipeline-computed breaks and writes **only** `resolution_suggestions`. It never does money arithmetic and never writes to trades/matches/breaks. Tools are read-only and parameterized (no free-form SQL). Skills live under `backend/agent/skills/*/SKILL.md` and are concatenated into the system prompt.
 
-Uses Amazon Bedrock Converse in `us-east-1` via the default boto3 chain (`AWS_PROFILE=trade-recon-8948`). **Current default** `BEDROCK_MODEL_ID` is **Amazon Nova Lite** `amazon.nova-lite-v1:0` (on-demand / in-region; cost-focused; no Anthropic use-case form). Same Converse + tool-use path as Claude. For later output comparison, switch to the **Sonnet 4.5 cross-region inference profile** `us.anthropic.claude-sonnet-4-5-20250929-v1:0` (not the raw foundation-model id `anthropic.claude-sonnet-4-5-20250929-v1:0`, which raises `ResourceNotFoundException`). Tests and `--provider stub` never call Bedrock.
+Uses Amazon Bedrock Converse in `us-east-1` via the default boto3 chain (`AWS_PROFILE=trade-recon-8948`). **Current default** `BEDROCK_MODEL_ID` is **Claude Sonnet 4.5** through its cross-region inference profile `us.anthropic.claude-sonnet-4-5-20250929-v1:0` (not the raw foundation-model id `anthropic.claude-sonnet-4-5-20250929-v1:0`, which raises `ResourceNotFoundException`). Every call sends the output contract as a JSON schema, so the model must support Bedrock structured outputs; Amazon Nova Lite does not. AWS retires Sonnet 4.5 on April 8, 2027. Tests and `--provider stub` never call Bedrock.
 
 ```bash
 # After match-trades has written open breaks to RDS
@@ -251,7 +251,7 @@ uv run investigate-breaks --break-id <uuid> --provider stub
 uv run write-agent-memory --embed-provider stub
 ```
 
-Weekday `uv run daily-blotter` (EventBridge → Lambda → SSM on EC2) matches first, then auto-investigates **new open breaks with no suggestion** (Nova Lite, max 5 tools/break). Failures on one break are logged and skipped. Pipeline matching never imports the agent. `--skip-investigate` runs generate/match only.
+Weekday `uv run daily-blotter` (EventBridge → Lambda → SSM on EC2) matches first, then auto-investigates **new open breaks with no suggestion** (Claude Sonnet 4.5, max 5 tools/break). Failures on one break are logged and skipped. Pipeline matching never imports the agent. `--skip-investigate` runs generate/match only.
 
 The blotter anchors on the **newest cached US session with bars** (`last_cached_us_session`), not necessarily the calendar day that just closed — Massive per-ticker data can lag one session after the close. On EC2, `generated/*.parquet` is deleted after a successful RDS load (recreated on the next run).
 
@@ -265,14 +265,13 @@ Default is missing-suggestion only (`--reinvestigate` to run again). If Bedrock 
 
 Clustering: similar open breaks (same `break_type` + symbol + trade date) share one investigation; siblings get a copy with `inferred=true`.
 
-IAM for live Bedrock: `AmazonBedrockFullAccess` is enough for Nova Lite. For Claude Sonnet 4.5 comparison runs, grant `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on **both** the foundation model and the inference profile (and an application inference profile if you create one):
+IAM for live Bedrock: grant `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on **both** the foundation model and the inference profile (and an application inference profile if you create one):
 
-- `arn:aws:bedrock:*::foundation-model/amazon.nova-lite-*` (Nova default)
-- `arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-5-*` (Claude comparison)
+- `arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-5-*`
 - `arn:aws:bedrock:us-east-1:*:inference-profile/us.anthropic.claude-sonnet-4-5-*`
 - `arn:aws:bedrock:us-east-1:*:application-inference-profile/*` (only if you use a custom application profile)
 
-Enable model access for Nova Lite (default) and Titan Embeddings (`amazon.titan-embed-text-v1`) for HITL memory. Anthropic use-case form is **not** required for Nova.
+Enable model access for Claude Sonnet 4.5 (default) and Titan Embeddings (`amazon.titan-embed-text-v1`) for HITL memory. Anthropic may ask for use-case details the first time.
 
 ## Local dashboard (React + Vite)
 
@@ -317,7 +316,7 @@ flowchart LR
     EB[EventBridge cron]
     LAM[Trigger Lambda]
     SSM[SSM Run Command]
-    BR[Bedrock Nova Lite]
+    BR[Bedrock Claude Sonnet 4.5]
     CF --> S3UI
     CF --> EC2
     EC2 --> RDS

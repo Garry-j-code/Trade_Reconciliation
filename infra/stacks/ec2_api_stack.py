@@ -142,10 +142,10 @@ class Ec2ApiStack(Stack):
         )
         role.add_to_policy(
             iam.PolicyStatement(
-                sid="BedrockNovaLite",
+                sid="BedrockInvoke",
                 actions=["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
                 resources=[
-                    "arn:aws:bedrock:*::foundation-model/amazon.nova-lite-*",
+                    "arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-5-*",
                     "arn:aws:bedrock:*::foundation-model/amazon.titan-embed-*",
                     f"arn:aws:bedrock:{self.region}:{self.account}:inference-profile/*",
                 ],

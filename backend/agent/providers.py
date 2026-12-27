@@ -17,12 +17,11 @@ from typing import Any, Protocol
 logger = logging.getLogger(__name__)
 
 DEFAULT_BEDROCK_REGION = "us-east-1"
-# Default: Amazon Nova Lite (on-demand foundation model id for us-east-1).
-# Cost-focused default; Converse + tool use works on the same BedrockProvider
-# path. For later Claude comparison set
-# BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-5-20250929-v1:0 (Sonnet 4.5
-# cross-region inference profile — pass as-is; do not strip ``us.``).
-DEFAULT_BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0"
+# Default: Claude Sonnet 4.5 through its US cross-region inference profile
+# (pass as-is; do not strip ``us.``). The runner sends a JSON schema on every
+# call, so the model must support Bedrock structured outputs. Amazon Nova Lite
+# does not. AWS retires Sonnet 4.5 on 2027-04-08.
+DEFAULT_BEDROCK_MODEL_ID = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
 DEFAULT_EMBED_MODEL_ID = "amazon.titan-embed-text-v1"
 EMBEDDING_DIM = 1536
 MAX_TOOL_CALLS = 5
@@ -58,6 +57,7 @@ class LLMProvider(Protocol):
         messages: list[dict[str, Any]],
         system: str,
         tools: list[dict[str, Any]] | None = None,
+        output_schema: dict[str, Any] | None = None,
     ) -> ProviderTurn: ...
 
 
@@ -100,9 +100,10 @@ def _access_error_message(exc: BaseException) -> str:
         if len(detail) > 240:
             detail = detail[:240] + "…"
     hint = (
-        "Default model is amazon.nova-lite-v1:0 (no Anthropic use-case form). "
-        "For Claude Sonnet 4.5 use the us.anthropic.… inference-profile id, "
-        "enable model access, and submit Anthropic use-case details if prompted. "
+        "Default model is Claude Sonnet 4.5 via its us.anthropic.… "
+        "inference-profile id. Enable model access and submit Anthropic "
+        "use-case details if prompted. "
+        "The model must support Bedrock structured outputs (Nova Lite does not). "
         "Grant bedrock:InvokeModel plus bedrock:InvokeModelWithResponseStream. "
         "Override BEDROCK_MODEL_ID if needed."
     )
@@ -136,9 +137,15 @@ class StubProvider:
         messages: list[dict[str, Any]],
         system: str,
         tools: list[dict[str, Any]] | None = None,
+        output_schema: dict[str, Any] | None = None,
     ) -> ProviderTurn:
         self.calls.append(
-            {"messages": messages, "system": system, "tools": tools or []}
+            {
+                "messages": messages,
+                "system": system,
+                "tools": tools or [],
+                "output_schema": output_schema,
+            }
         )
         if self._index < len(self.script):
             turn = self.script[self._index]
@@ -161,7 +168,7 @@ class BedrockProvider:
         client: Any | None = None,
         max_tokens: int = 4096,
         temperature: float = 0.0,
-        read_timeout: int = 60,
+        read_timeout: int = 150,
     ) -> None:
         self.model_id = model_id or bedrock_model_id()
         self.region = region or bedrock_region()
@@ -192,6 +199,8 @@ class BedrockProvider:
         messages: list[dict[str, Any]],
         system: str,
         tools: list[dict[str, Any]] | None = None,
+        output_schema: dict[str, Any] | None = None,
+        output_schema_name: str = "break_resolution",
     ) -> ProviderTurn:
         client = self._client_or_create()
         # Inference-profile id (us.anthropic.…) is a valid Converse modelId;
@@ -207,6 +216,21 @@ class BedrockProvider:
         }
         if tools:
             kwargs["toolConfig"] = {"tools": tools}
+        if output_schema is not None:
+            # Model-level structured output: Bedrock constrains decoding to this
+            # JSON schema. The schema must be passed as a JSON *string*.
+            kwargs["outputConfig"] = {
+                "textFormat": {
+                    "type": "json_schema",
+                    "structure": {
+                        "jsonSchema": {
+                            "name": output_schema_name,
+                            "description": "Break investigation result",
+                            "schema": json.dumps(output_schema),
+                        }
+                    },
+                }
+            }
         try:
             response = client.converse(**kwargs)
         except Exception as exc:  # noqa: BLE001
