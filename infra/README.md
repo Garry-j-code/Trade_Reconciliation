@@ -35,7 +35,7 @@ Python CDK app. **IaC choice: CDK** (not Terraform).
 FastAPI runs on one **t4g.micro** in the same VPC as RDS (`vpc-0f92428efe0f6e0c1`, public subnet `subnet-03c8c10c72fed25b4` / us-east-1a):
 
 - CloudFront talks HTTPS to viewers and **HTTP** to this origin.
-- RDS on **private IP**. Instance role: SSM Session Manager, Bedrock Nova Lite, S3 market-data read/write, Secrets Manager (scheduler secret), CloudWatch logs, `ssm:GetParameter` on `/trade-recon/database-url` and `/trade-recon/massive-api-key`.
+- RDS on **private IP**. Instance role: SSM Session Manager, Bedrock Claude Sonnet 4.5, S3 market-data read/write, Secrets Manager (scheduler secret), CloudWatch logs, `ssm:GetParameter` on `/trade-recon/database-url` and `/trade-recon/massive-api-key`.
 - EC2 reaches Bedrock/S3 via the **Internet Gateway** (no NAT).
 
 Store the DB URL (does not print it):

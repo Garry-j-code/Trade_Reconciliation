@@ -21,7 +21,7 @@ A two-sided trade reconciliation system, for a portfolio. Two records of the sam
 flowchart TD
     A["Market data<br/>S3, cached from Massive"] --> B["Recon pipeline<br/>on EC2 FastAPI"]
     B --> C["RDS Postgres<br/>trades, matches, breaks"]
-    C --> D["Agent<br/>Bedrock (Nova Lite) + tools"]
+    C --> D["Agent<br/>Bedrock (Claude Sonnet 4.5) + tools"]
     D --> E["API<br/>FastAPI on t4g.micro"]
     E --> F["Dashboard<br/>React on CloudFront"]
     G["Cognito"] --> F
@@ -36,7 +36,7 @@ flowchart TD
 | Pipeline compute | FastAPI on EC2 t4g.micro (same process as the API) |
 | Orchestration | EventBridge (weekdays) + standard Step Functions (one Task) |
 | Database | Existing RDS Postgres `trade-recon-postgres` (+ `pgvector`) |
-| Agent | Amazon Bedrock (Nova Lite default) |
+| Agent | Amazon Bedrock (Claude Sonnet 4.5 default) |
 | API | CloudFront `/api/*` → EC2 origin (prefix-list locked) |
 | Frontend | S3 + CloudFront |
 | Auth | Cognito user pool (email/password, custom React login) |
@@ -280,6 +280,6 @@ Things not yet pinned down — flag here rather than let a coding agent guess si
 - `root_cause` / `suggested_action` enums — **pinned** in `backend/agent/enums.py` (step 6):
   - `root_cause`: `missing_trade`, `quantity_mismatch`, `price_mismatch`, `duplicate_booking`, `settlement_date_mismatch`, `split_fill`, `corporate_action_timing`, `desk_booking_error`, `broker_reporting_lag`, `calendar_timing`, `data_quality`, `insufficient_evidence`
   - `suggested_action`: `accept_broker`, `accept_desk`, `amend_quantity`, `amend_price`, `amend_settlement_date`, `cancel_duplicate`, `book_missing_trade`, `wait_for_corporate_action`, `escalate_to_ops`, `no_action`
-  - Bedrock model default (cost): `BEDROCK_MODEL_ID=amazon.nova-lite-v1:0` (Amazon Nova Lite on-demand / Converse in us-east-1; no Anthropic use-case form). Claude comparison target: `us.anthropic.claude-sonnet-4-5-20250929-v1:0` (Sonnet 4.5 cross-region inference profile). Embeddings `amazon.titan-embed-text-v1` (1536-d). Override via env. `AmazonBedrockFullAccess` covers Nova; Claude live path also needs `bedrock:InvokeModel` (+ `InvokeModelWithResponseStream`) on both `arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-5-*` and `arn:aws:bedrock:us-east-1:*:inference-profile/us.anthropic.claude-sonnet-4-5-*`. Tests use `StubProvider`.
+  - Bedrock model default: `BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-5-20250929-v1:0` (Claude Sonnet 4.5 cross-region inference profile). It must support Bedrock structured outputs; Amazon Nova Lite does not. Embeddings `amazon.titan-embed-text-v1` (1536-d). Override via env. The live path needs `bedrock:InvokeModel` (+ `InvokeModelWithResponseStream`) on both `arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-5-*` and `arn:aws:bedrock:us-east-1:*:inference-profile/us.anthropic.claude-sonnet-4-5-*`. Tests use `StubProvider`.
 - Multi-currency / FX scope — currently out of scope (equities only)
 - Formal agent-accuracy evaluation — deprioritized for now, worth revisiting if time allows (ground truth is free since breaks are injected)

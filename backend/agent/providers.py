@@ -17,12 +17,11 @@ from typing import Any, Protocol
 logger = logging.getLogger(__name__)
 
 DEFAULT_BEDROCK_REGION = "us-east-1"
-# Default: Amazon Nova Lite (on-demand foundation model id for us-east-1).
-# Cost-focused default; Converse + tool use works on the same BedrockProvider
-# path. For later Claude comparison set
-# BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-5-20250929-v1:0 (Sonnet 4.5
-# cross-region inference profile — pass as-is; do not strip ``us.``).
-DEFAULT_BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0"
+# Default: Claude Sonnet 4.5 through its US cross-region inference profile
+# (pass as-is; do not strip ``us.``). The runner sends a JSON schema on every
+# call, so the model must support Bedrock structured outputs. Amazon Nova Lite
+# does not. AWS retires Sonnet 4.5 on 2027-04-08.
+DEFAULT_BEDROCK_MODEL_ID = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
 DEFAULT_EMBED_MODEL_ID = "amazon.titan-embed-text-v1"
 EMBEDDING_DIM = 1536
 MAX_TOOL_CALLS = 5
@@ -101,9 +100,10 @@ def _access_error_message(exc: BaseException) -> str:
         if len(detail) > 240:
             detail = detail[:240] + "…"
     hint = (
-        "Default model is amazon.nova-lite-v1:0 (no Anthropic use-case form). "
-        "For Claude Sonnet 4.5 use the us.anthropic.… inference-profile id, "
-        "enable model access, and submit Anthropic use-case details if prompted. "
+        "Default model is Claude Sonnet 4.5 via its us.anthropic.… "
+        "inference-profile id. Enable model access and submit Anthropic "
+        "use-case details if prompted. "
+        "The model must support Bedrock structured outputs (Nova Lite does not). "
         "Grant bedrock:InvokeModel plus bedrock:InvokeModelWithResponseStream. "
         "Override BEDROCK_MODEL_ID if needed."
     )
