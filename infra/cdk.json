@@ -16,7 +16,6 @@
     "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
     "@aws-cdk/core:checkSecretUsage": true,
     "@aws-cdk/core:target-partitions": ["aws"],
-    "enableApi": false,
     "enableEc2Api": true,
     "enablePipeline": true,
     "enableAuth": true,

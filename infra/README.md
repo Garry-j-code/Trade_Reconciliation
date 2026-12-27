@@ -91,10 +91,6 @@ Stopped RDS still bills storage. AWS auto-starts a stopped DB after 7 days. `cdk
 
 Deploy `TradeReconPipeline` with `-c apiInstanceId=<existing-id>` if EC2 replacement is blocked by a cross-stack export. Do not replace the API instance while Pipeline still imports its CloudFormation export.
 
-## Optional API Gateway stub (`enableApi`)
-
-Default **`enableApi=false`**. Legacy HTTP API + health-stub Lambda. Prefer `TradeReconEc2Api`.
-
 ## Prerequisites
 
 - Node.js (for `aws-cdk` CLI)
@@ -132,8 +128,6 @@ cdk synth -c deployFrontendAssets=false
 export AWS_PROFILE=trade-recon-8948
 cd infra && source .venv/bin/activate
 cdk destroy TradeReconFrontend TradeReconEc2Api TradeReconPipeline TradeReconAuth --force
-# If you enabled the Lambda stub:
-# cdk destroy TradeReconApi -c enableApi=true --force
 ```
 
 Destroying `TradeReconEc2Api` removes the extra RDS SG rule from the API SG; it does **not** destroy RDS or the market-data bucket. The laptop `/32` rule is left in place.

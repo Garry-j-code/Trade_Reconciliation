@@ -6,7 +6,7 @@ Local development remains ``uv run serve-api``. Enabling this path requires:
 2. VPC networking to RDS without opening ``0.0.0.0/0`` (and without NAT if budget-bound).
 3. ``pip install mangum`` (or add to the Lambda image).
 
-CDK v1 deploys an API *stub* when ``-c enableApi=true``; it does not ship this handler yet.
+The CDK app no longer has an API Gateway stack; the live API runs on EC2 (``Ec2ApiStack``).
 """
 
 from __future__ import annotations
