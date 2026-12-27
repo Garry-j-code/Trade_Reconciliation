@@ -123,3 +123,30 @@ OUTPUT_JSON_SCHEMA: dict[str, Any] = {
         },
     },
 }
+
+
+def _bedrock_safe(node: Any) -> Any:
+    """Copy of a JSON schema limited to what Bedrock constrained decoding accepts.
+
+    Bedrock rejects ``minimum`` / ``maximum`` (and length keywords) and requires
+    ``additionalProperties: false`` on every object. The 0..1 range on
+    ``confidence`` is still enforced afterwards by ``AgentOutput`` (Pydantic).
+    """
+    if isinstance(node, dict):
+        out = {
+            key: _bedrock_safe(value)
+            for key, value in node.items()
+            if key not in {"minimum", "maximum", "minLength", "maxLength", "multipleOf"}
+        }
+        if out.get("type") == "object":
+            out["additionalProperties"] = False
+        return out
+    if isinstance(node, list):
+        return [_bedrock_safe(item) for item in node]
+    return node
+
+
+# Schema sent to Bedrock as ``outputConfig.textFormat`` so the model itself is
+# constrained to this shape (constrained decoding), not just asked nicely.
+BEDROCK_OUTPUT_SCHEMA: dict[str, Any] = _bedrock_safe(OUTPUT_JSON_SCHEMA)
+BEDROCK_OUTPUT_SCHEMA_NAME = "break_resolution"

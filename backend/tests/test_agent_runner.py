@@ -178,3 +178,46 @@ def test_parse_roundtrip_does_not_change_contract_keys() -> None:
         "suggested_action",
         "evidence",
     }
+
+
+def test_bedrock_provider_sends_output_config_json_schema() -> None:
+    import json
+
+    from backend.agent.providers import BedrockProvider
+    from backend.agent.schema import BEDROCK_OUTPUT_SCHEMA
+
+    seen: dict = {}
+
+    class FakeClient:
+        def converse(self, **kwargs):
+            seen.update(kwargs)
+            return {
+                "output": {"message": {"role": "assistant", "content": [{"text": "{}"}]}},
+                "stopReason": "end_turn",
+            }
+
+    provider = BedrockProvider(client=FakeClient())
+    provider.converse(
+        messages=[{"role": "user", "content": [{"text": "x"}]}],
+        system="s",
+        output_schema=BEDROCK_OUTPUT_SCHEMA,
+    )
+    fmt = seen["outputConfig"]["textFormat"]
+    assert fmt["type"] == "json_schema"
+    schema_str = fmt["structure"]["jsonSchema"]["schema"]
+    assert isinstance(schema_str, str)
+    assert json.loads(schema_str) == BEDROCK_OUTPUT_SCHEMA
+
+    seen.clear()
+    provider.converse(messages=[], system="s")
+    assert "outputConfig" not in seen
+
+
+def test_runner_requests_structured_output_on_every_call(tmp_path: Path) -> None:
+    from backend.agent.schema import BEDROCK_OUTPUT_SCHEMA
+
+    brk = _break()
+    provider = StubProvider(default_text=default_stub_output(brk))
+    investigate_break(brk, provider, _ctx(tmp_path), tools_enabled=False)
+    assert provider.calls
+    assert all(c["output_schema"] == BEDROCK_OUTPUT_SCHEMA for c in provider.calls)

@@ -58,6 +58,7 @@ class LLMProvider(Protocol):
         messages: list[dict[str, Any]],
         system: str,
         tools: list[dict[str, Any]] | None = None,
+        output_schema: dict[str, Any] | None = None,
     ) -> ProviderTurn: ...
 
 
@@ -136,9 +137,15 @@ class StubProvider:
         messages: list[dict[str, Any]],
         system: str,
         tools: list[dict[str, Any]] | None = None,
+        output_schema: dict[str, Any] | None = None,
     ) -> ProviderTurn:
         self.calls.append(
-            {"messages": messages, "system": system, "tools": tools or []}
+            {
+                "messages": messages,
+                "system": system,
+                "tools": tools or [],
+                "output_schema": output_schema,
+            }
         )
         if self._index < len(self.script):
             turn = self.script[self._index]
@@ -161,7 +168,7 @@ class BedrockProvider:
         client: Any | None = None,
         max_tokens: int = 4096,
         temperature: float = 0.0,
-        read_timeout: int = 60,
+        read_timeout: int = 150,
     ) -> None:
         self.model_id = model_id or bedrock_model_id()
         self.region = region or bedrock_region()
@@ -192,6 +199,8 @@ class BedrockProvider:
         messages: list[dict[str, Any]],
         system: str,
         tools: list[dict[str, Any]] | None = None,
+        output_schema: dict[str, Any] | None = None,
+        output_schema_name: str = "break_resolution",
     ) -> ProviderTurn:
         client = self._client_or_create()
         # Inference-profile id (us.anthropic.…) is a valid Converse modelId;
@@ -207,6 +216,21 @@ class BedrockProvider:
         }
         if tools:
             kwargs["toolConfig"] = {"tools": tools}
+        if output_schema is not None:
+            # Model-level structured output: Bedrock constrains decoding to this
+            # JSON schema. The schema must be passed as a JSON *string*.
+            kwargs["outputConfig"] = {
+                "textFormat": {
+                    "type": "json_schema",
+                    "structure": {
+                        "jsonSchema": {
+                            "name": output_schema_name,
+                            "description": "Break investigation result",
+                            "schema": json.dumps(output_schema),
+                        }
+                    },
+                }
+            }
         try:
             response = client.converse(**kwargs)
         except Exception as exc:  # noqa: BLE001
