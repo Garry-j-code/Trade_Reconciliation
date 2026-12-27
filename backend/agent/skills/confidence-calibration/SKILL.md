@@ -23,7 +23,7 @@ Never output 1.0. Leave room for ops override.
 ## Modifiers
 
 - **+** cached corporate action that matches pipeline ratios: stay in the high band.
-- **−** `get_similar_resolved_breaks` shows ops **overrode** this pattern: drop at least 0.15.
+- **−** `search_similar_breaks` shows ops **overrode** this pattern: drop at least 0.15.
 - **−** desk metadata says the desk is noisy **and** you have no raw-record confirmation: cap at 0.70.
 - Memory retrieved: treat as a prior. Do not go high unless this break's own
   tools confirm the same cause.

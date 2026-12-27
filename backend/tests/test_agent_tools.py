@@ -20,7 +20,6 @@ from backend.agent.tools import (
     get_market_session_info,
     get_raw_records,
     get_relevant_memory,
-    get_similar_resolved_breaks,
     get_trade_history,
     search_similar_breaks,
     trade_history_stmt,
@@ -185,28 +184,6 @@ def test_raw_records_parameterized_ids(ctx: ToolContext) -> None:
         ctx,
     )
     assert "error" in poisoned
-
-
-def test_similar_resolved_breaks_only_resolved(ctx: ToolContext) -> None:
-    bid = str(uuid4())
-    assert ctx.store is not None
-    ctx.store.breaks = [
-        {
-            "break_id": bid,
-            "break_type": "price_break",
-            "status": "resolved",
-            "symbol": "AAPL",
-        },
-        {
-            "break_id": str(uuid4()),
-            "break_type": "price_break",
-            "status": "open",
-            "symbol": "AAPL",
-        },
-    ]
-    ctx.store.suggestions = [{"break_id": bid, "root_cause": "price_mismatch"}]
-    out = get_similar_resolved_breaks(ctx, break_type="price_break", symbol="AAPL")
-    assert out["count"] == 1
 
 
 def test_relevant_memory_is_similarity_not_sql(ctx: ToolContext) -> None:

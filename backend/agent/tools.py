@@ -49,7 +49,6 @@ TOOL_NAMES: tuple[str, ...] = (
     "get_corporate_actions",
     "get_market_session_info",
     "get_trade_history",
-    "get_similar_resolved_breaks",
     "search_similar_breaks",
     "get_desk_metadata",
     "get_raw_records",
@@ -350,82 +349,6 @@ def trade_history_stmt(
     return stmt.order_by(NormalizedTrade.trade_date.desc()).limit(cap)
 
 
-def get_similar_resolved_breaks(
-    ctx: ToolContext,
-    *,
-    break_type: str,
-    symbol: str | None = None,
-    limit: int = 10,
-) -> dict[str, Any]:
-    """Resolved breaks + suggestions + latest audit row (parameterized)."""
-    btype = _require_token(break_type, field="break_type")
-    ticker = _optional_token(symbol, field="symbol")
-    if ticker:
-        ticker = ticker.upper()
-    cap = _clamp_limit(limit, default=10)
-
-    if ctx.session is None:
-        store = ctx.store or InMemoryStore()
-        out: list[dict[str, Any]] = []
-        for brk in store.breaks:
-            if str(brk.get("break_type")) != btype:
-                continue
-            if str(brk.get("status", "open")) not in {"resolved", "overridden"}:
-                continue
-            if ticker and str(brk.get("symbol", "")).upper() != ticker:
-                continue
-            bid = str(brk.get("break_id"))
-            sugg = next(
-                (s for s in store.suggestions if str(s.get("break_id")) == bid),
-                None,
-            )
-            audit = next(
-                (a for a in store.audit_log if str(a.get("break_id")) == bid),
-                None,
-            )
-            out.append(
-                {
-                    "break": _row_to_dict(brk),
-                    "suggestion": _row_to_dict(sugg) if sugg else None,
-                    "audit": _row_to_dict(audit) if audit else None,
-                }
-            )
-            if len(out) >= cap:
-                break
-        return {"count": len(out), "breaks": out}
-
-    stmt = (
-        select(Break)
-        .where(Break.break_type == btype)
-        .where(Break.status.in_(("resolved", "overridden")))
-    )
-    if ticker:
-        stmt = stmt.where(Break.symbol == ticker)
-    stmt = stmt.order_by(Break.created_at.desc()).limit(cap)
-    out_db: list[dict[str, Any]] = []
-    for brk in ctx.session.scalars(stmt).all():
-        sugg = ctx.session.scalars(
-            select(ResolutionSuggestion)
-            .where(ResolutionSuggestion.break_id == brk.break_id)
-            .order_by(ResolutionSuggestion.created_at.desc())
-            .limit(1)
-        ).first()
-        audit = ctx.session.scalars(
-            select(AuditLog)
-            .where(AuditLog.break_id == brk.break_id)
-            .order_by(AuditLog.created_at.desc())
-            .limit(1)
-        ).first()
-        out_db.append(
-            {
-                "break": _row_to_dict(brk),
-                "suggestion": _row_to_dict(sugg) if sugg else None,
-                "audit": _row_to_dict(audit) if audit else None,
-            }
-        )
-    return {"count": len(out_db), "breaks": out_db}
-
-
 def get_desk_metadata(ctx: ToolContext, *, desk_code: str | None = None) -> dict[str, Any]:
     """Static desk catalog (no live API). ``ctx`` reserved for a future table."""
     _ = ctx
@@ -714,7 +637,6 @@ TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "get_corporate_actions": get_corporate_actions,
     "get_market_session_info": get_market_session_info,
     "get_trade_history": get_trade_history,
-    "get_similar_resolved_breaks": get_similar_resolved_breaks,
     "search_similar_breaks": search_similar_breaks,
     "get_desk_metadata": get_desk_metadata,
     "get_raw_records": get_raw_records,
@@ -751,8 +673,6 @@ def summarize_tool_result(name: str, result: dict[str, Any]) -> str:
         return f"{result.get('trade_date')} status={result.get('status')}"
     if name == "get_trade_history":
         return f"{result.get('symbol')}: {result.get('count', 0)} normalized trade(s)"
-    if name == "get_similar_resolved_breaks":
-        return f"{result.get('count', 0)} similar resolved break(s)"
     if name == "search_similar_breaks":
         return f"{result.get('count', 0)} similar human-resolved case(s) (prior only)"
     if name == "get_desk_metadata":
@@ -825,24 +745,6 @@ def bedrock_tool_specs() -> list[dict[str, Any]]:
                             "desk": {"type": "string"},
                             "start_date": {"type": "string"},
                             "end_date": {"type": "string"},
-                            "limit": {"type": "integer", "minimum": 1, "maximum": 50},
-                        },
-                    }
-                },
-            }
-        },
-        {
-            "toolSpec": {
-                "name": "get_similar_resolved_breaks",
-                "description": "Prior resolved/overridden breaks of the same type.",
-                "inputSchema": {
-                    "json": {
-                        "type": "object",
-                        "required": ["break_type"],
-                        "additionalProperties": False,
-                        "properties": {
-                            "break_type": {"type": "string"},
-                            "symbol": {"type": "string"},
                             "limit": {"type": "integer", "minimum": 1, "maximum": 50},
                         },
                     }

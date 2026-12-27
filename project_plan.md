@@ -100,7 +100,6 @@ Pure functions over dataframes. No LLM, no network calls. Fully unit-testable â€
 | `get_corporate_actions` | Cached splits/dividends (S3) | Quantity/price break â€” checking for a real split/dividend |
 | `get_market_session_info` | Cached trading calendar | Break near a holiday, early close, or timing issue |
 | `get_trade_history` | `normalized_trades` | Checking for a pattern on this symbol/desk |
-| `get_similar_resolved_breaks` | `breaks` + `resolution_suggestions` + `audit_log` | Checking for an exact-type precedent |
 | `search_similar_breaks` | `agent_memory` (HITL decision rows, pgvector) | Top-k similar Approve/Reject cases |
 | `get_desk_metadata` | Desk reference table | Context on whether this desk is normally clean |
 | `get_raw_records` | `raw_broker_trades` + `raw_desk_trades` | Wants the untouched originals, not just the diff |
