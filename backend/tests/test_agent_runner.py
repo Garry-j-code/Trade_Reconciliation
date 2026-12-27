@@ -54,6 +54,75 @@ def test_user_prompt_keeps_break_payload_when_analyst_notes(tmp_path: Path) -> N
     assert str(brk.break_id) in empty
 
 
+def test_conversation_without_history_is_one_user_message() -> None:
+    from backend.agent.prompt import build_conversation_messages
+
+    brk = _break()
+    messages = build_conversation_messages(brk, analyst_message="check splits")
+    assert [m["role"] for m in messages] == ["user"]
+    assert messages[0]["content"][0]["text"] == build_user_prompt(
+        brk, analyst_message="check splits"
+    )
+
+
+def test_conversation_history_alternates_roles_and_ends_with_user() -> None:
+    from backend.agent.prompt import JSON_REMINDER, build_conversation_messages
+
+    brk = _break()
+    messages = build_conversation_messages(
+        brk,
+        analyst_message="and the price?",
+        history=[
+            ("agent", "stray leading agent turn is dropped"),
+            ("analyst", "why the break?"),
+            ("agent", "quantity differs"),
+            ("analyst", "second question"),
+            ("analyst", "third question right after"),
+            ("agent", "answer two"),
+        ],
+    )
+    roles = [m["role"] for m in messages]
+    assert roles == ["user", "assistant", "user", "assistant", "user"]
+    assert all(a != b for a, b in zip(roles, roles[1:]))
+    first = messages[0]["content"][0]["text"]
+    assert str(brk.break_id) in first and "why the break?" in first
+    assert "stray leading agent turn" not in first
+    merged = messages[2]["content"][0]["text"]
+    assert "second question" in merged and "third question right after" in merged
+    last = messages[-1]["content"][0]["text"]
+    assert "and the price?" in last and last.endswith(JSON_REMINDER)
+
+
+def test_conversation_history_is_capped() -> None:
+    from backend.agent.prompt import MAX_HISTORY_TURNS, build_conversation_messages
+
+    brk = _break()
+    history = []
+    for i in range(60):
+        history.append(("analyst", f"q{i}"))
+        history.append(("agent", f"a{i}"))
+    messages = build_conversation_messages(brk, analyst_message="now", history=history)
+    assert len(messages) <= MAX_HISTORY_TURNS + 2
+    assert messages[0]["role"] == "user"
+    assert messages[-1]["role"] == "user"
+
+
+def test_investigate_break_passes_history_to_provider(tmp_path: Path) -> None:
+    brk = _break()
+    provider = StubProvider(default_text=default_stub_output(brk))
+    result = investigate_break(
+        brk,
+        provider,
+        _ctx(tmp_path),
+        tools_enabled=False,
+        analyst_message="follow-up",
+        history=[("analyst", "first"), ("agent", "reply")],
+    )
+    assert result.output.break_id == brk.break_id
+    sent = provider.calls[0]["messages"]
+    assert [m["role"] for m in sent] == ["user", "assistant", "user"]
+
+
 def test_json_only_stub_validates_schema(tmp_path: Path) -> None:
     brk = _break()
     provider = StubProvider(default_text=default_stub_output(brk))

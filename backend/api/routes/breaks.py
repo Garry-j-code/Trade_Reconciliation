@@ -144,6 +144,7 @@ def investigate_break_endpoint(
         provider=payload.provider,
         tools_enabled=payload.tools_enabled,
         session=db,
+        history=[(turn.role, turn.text) for turn in payload.history],
     )
     return BreakInvestigateAccepted(
         job_id=job.job_id,

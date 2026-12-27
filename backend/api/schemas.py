@@ -219,11 +219,26 @@ class ApprovalResponse(BaseModel):
 # --- step 6 agent endpoints ---
 
 
+class ChatTurn(BaseModel):
+    """One earlier message in the Investigate chat for this break."""
+
+    role: Literal["analyst", "agent"]
+    text: str = Field(default="", max_length=4000)
+
+
 class InvestigateRequest(BaseModel):
     message: str = Field(
         default="",
         max_length=4000,
         description="Analyst note; empty means investigate with break context only",
+    )
+    history: list[ChatTurn] = Field(
+        default_factory=list,
+        max_length=40,
+        description=(
+            "Earlier chat turns for this break, oldest first, not including "
+            "``message``. Sent to the model as the conversation so far."
+        ),
     )
     provider: str | None = Field(
         default=None, description="stub | bedrock (default: AGENT_LLM_PROVIDER)"

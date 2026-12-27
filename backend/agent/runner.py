@@ -21,8 +21,8 @@ from backend.agent.clustering import (
 from backend.agent.persist import persist_cluster_copies, persist_suggestion
 from backend.agent.prompt import (
     break_to_payload,
+    build_conversation_messages,
     build_system_prompt,
-    build_user_prompt,
     fallback_output,
 )
 from backend.agent.providers import (
@@ -125,15 +125,21 @@ def investigate_break(
     max_tool_calls: int = MAX_TOOL_CALLS,
     extra_context: dict[str, Any] | None = None,
     analyst_message: str | None = None,
+    history: list[tuple[str, str]] | None = None,
 ) -> InvestigationResult:
-    """Run the agent for one break. Does not persist."""
+    """Run the agent for one break. Does not persist.
+
+    ``history`` is the earlier chat for this break as (role, text) pairs, role
+    ``analyst`` or ``agent``, oldest first. Tool-call and round caps still
+    apply per request.
+    """
     system = build_system_prompt(skills_dir=skills_dir)
-    user = build_user_prompt(
-        brk, extra_context=extra_context, analyst_message=analyst_message
+    messages: list[dict[str, Any]] = build_conversation_messages(
+        brk,
+        extra_context=extra_context,
+        analyst_message=analyst_message,
+        history=history,
     )
-    messages: list[dict[str, Any]] = [
-        {"role": "user", "content": [{"text": user}]}
-    ]
     tools = bedrock_tool_specs() if tools_enabled else None
     tool_log: list[ToolLogEntry] = []
     last_text = ""

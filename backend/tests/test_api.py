@@ -935,7 +935,6 @@ def test_investigate_includes_analyst_message_in_prompt(
         return text
 
     monkeypatch.setattr(prompt_mod, "build_user_prompt", _prompt)
-    monkeypatch.setattr("backend.agent.runner.build_user_prompt", _prompt)
     app.dependency_overrides[get_db] = _db
     with TestClient(app) as client:
         response = client.post(
@@ -954,6 +953,62 @@ def test_investigate_includes_analyst_message_in_prompt(
     assert "not a replacement" in prompt
     extra = captured.get("extra_context") or {}
     assert extra.get("break", {}).get("break_id") == str(brk.break_id)
+    app.dependency_overrides.clear()
+
+
+def test_investigate_sends_chat_history_to_model(
+    app, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.agent import runner as runner_mod
+    from backend.agent.providers import StubProvider
+
+    brk = _open_break()
+    session = _FakeSession(brk)
+    provider = StubProvider(default_text=runner_mod.default_stub_output(brk))
+
+    def _db():
+        yield session
+
+    monkeypatch.setattr(
+        "backend.agent.providers.provider_from_env", lambda name=None: provider
+    )
+    app.dependency_overrides[get_db] = _db
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/breaks/{brk.break_id}/investigate",
+            json={
+                "provider": "stub",
+                "tools_enabled": False,
+                "message": "And the settlement date?",
+                "history": [
+                    {"role": "analyst", "text": "Why did this break?"},
+                    {"role": "agent", "text": "The desk quantity is off."},
+                ],
+            },
+        )
+    assert response.status_code == 200
+    sent = provider.calls[0]["messages"]
+    assert [m["role"] for m in sent] == ["user", "assistant", "user"]
+    assert "Why did this break?" in sent[0]["content"][0]["text"]
+    assert sent[1]["content"][0]["text"] == "The desk quantity is off."
+    assert "And the settlement date?" in sent[2]["content"][0]["text"]
+    app.dependency_overrides.clear()
+
+
+def test_investigate_rejects_bad_history_role(app) -> None:
+    brk = _open_break()
+    session = _FakeSession(brk)
+
+    def _db():
+        yield session
+
+    app.dependency_overrides[get_db] = _db
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/breaks/{brk.break_id}/investigate",
+            json={"message": "x", "history": [{"role": "system", "text": "hi"}]},
+        )
+    assert response.status_code == 422
     app.dependency_overrides.clear()
 
 
