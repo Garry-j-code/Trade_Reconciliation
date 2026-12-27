@@ -14,9 +14,6 @@ TOOL_EVIDENCE_LABELS: dict[str, str] = {
     "get_corporate_actions": "Checked corporate actions for this symbol",
     "get_market_session_info": "Looked up the market session for this trade date",
     "get_trade_history": "Reviewed prior trades for this symbol",
-    "get_similar_resolved_breaks": (
-        "Compared with previously resolved breaks of the same type"
-    ),
     "search_similar_breaks": "Searched similar human-resolved cases",
     "get_desk_metadata": "Looked up desk reference data",
     "get_raw_records": "Compared broker and desk source records",

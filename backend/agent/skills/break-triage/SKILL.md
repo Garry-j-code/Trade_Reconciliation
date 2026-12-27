@@ -21,12 +21,11 @@ Hard cap: **5 tool calls**. Spend them. Do not wander.
 | `duplicate` | `get_raw_records` then `get_trade_history` | Same-day extras on this symbol/desk. |
 | `settlement_date_mismatch` | `get_market_session_info` | Holiday / weekend / T+ settlement lag. |
 | `split_fill` | `get_raw_records` | One desk block vs multiple broker fills. |
-| unknown / other | `get_similar_resolved_breaks` | Look for a precedent before guessing. |
+| unknown / other | `search_similar_breaks` | Look for a precedent before guessing. |
 
 ## Second-wave tools (if budget remains)
 
 - `get_desk_metadata` — once, if a desk code is known and you need context on whether this desk is usually clean.
-- `get_similar_resolved_breaks` — after you have a working hypothesis, check exact-type precedent.
 - `search_similar_breaks` — top-k similar **human Approve/Reject** cases from `agent_memory`. Hypothesis only; if you use a prior, copy its `root_cause` / `suggested_action` **enums**, never free text.
 - `get_relevant_memory` — synthesized pattern notes. **Hypothesis only.**
 
