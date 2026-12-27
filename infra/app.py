@@ -9,7 +9,6 @@ Default deploy (cheap / working):
 
 Optional (context flags):
   enablePipeline=true (default) — scheduled recon + daily HITL memory backfill
-  enableApi=false (default) — API Gateway + Lambda stub (legacy scaffolding)
   enableEc2Api=true (default) — HTTP API on EC2; inbound :80 from CloudFront prefix list only
   enableAuth=true (default) — Cognito
 
@@ -24,7 +23,6 @@ import os
 
 import aws_cdk as cdk
 
-from stacks.api_stack import ApiStack
 from stacks.auth_stack import AuthStack
 from stacks.ec2_api_stack import Ec2ApiStack
 from stacks.frontend_stack import FrontendStack
@@ -70,7 +68,6 @@ def main() -> None:
         or "https://d1a8rtzx54qkw.cloudfront.net"
     )
 
-    enable_api = _ctx_bool(app, "enableApi", False)
     enable_ec2_api = _ctx_bool(app, "enableEc2Api", True)
     enable_pipeline = _ctx_bool(app, "enablePipeline", True)
     enable_auth = _ctx_bool(app, "enableAuth", True)
@@ -145,18 +142,6 @@ def main() -> None:
         )
         if ec2_api and not instance_override:
             pipeline.add_stack_dependency(ec2_api)
-
-    if enable_api:
-        ApiStack(
-            app,
-            "TradeReconApi",
-            env=env,
-            project_tag=project_tag,
-            existing_rds_identifier=rds_id,
-            existing_market_data_bucket=market_bucket,
-            cors_allow_origins=["*"],
-            description="API Gateway + Lambda stub (RDS VPC Phase 2)",
-        )
 
     # Reference-only outputs so operators know what we reuse (not managed by CDK).
     cdk.CfnOutput(

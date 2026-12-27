@@ -57,7 +57,6 @@ Trade reconciliation platform: two trade records (clearing broker + internal des
   - `cdk synth -c deployFrontendAssets=false`
   - Frontend: `cd frontend && npm ci && npm run build` then `cdk deploy TradeReconAuth TradeReconEc2Api TradeReconFrontend TradeReconPipeline` (`AWS_PROFILE=trade-recon-8948`)
   - Hosted API: `uv run python infra/ec2_api/put_database_url.py` then deploy as above (`enableEc2Api` / `enableAuth` default true)
-  - Optional API Gateway stub: `cdk deploy TradeReconApi -c enableApi=true`
   - Tear down: `cdk destroy TradeReconFrontend TradeReconEc2Api TradeReconPipeline TradeReconAuth --force`
 
 ## What not to touch without asking
